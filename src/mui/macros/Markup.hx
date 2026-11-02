@@ -304,6 +304,10 @@ class Markup {
 		return macro $v{raw};
 	}
 
+	/** Whether an attribute's raw value is one `{expr}` placeholder rather than a literal. **/
+	static function isPlaceholder(raw:String):Bool
+		return ~/^__EXPR_(\d+)__$/.match(raw);
+
 	/**
 		The attributes as the object a contract's `node()` takes.
 
@@ -569,6 +573,17 @@ class Markup {
 					+ '  Attributs acceptés : ${Backend.keysOf(tag).join(", ")}.\n'
 					+ '  Décorations acceptées sur n\'importe quelle balise : '
 					+ nui.Modifiers.NAMES.join(", ") + ".", pos);
+				continue;
+			}
+
+			// A word from a closed set, written as a literal : judged now, like
+			// the tag and the attribute. `<Button style="plan"/>` used to reach
+			// the control, which read it as its ordinary style and said nothing.
+			// An `{expr}` is typed by Haxe instead, against the field's type.
+			var words = Backend.valuesOf(tag, attr);
+			if (words != null && !isPlaceholder(raw) && words.indexOf(raw) < 0) {
+				Context.error('"$tag" : "$attr" ne prend pas "$raw".\n'
+					+ '  Valeurs acceptées : ${words.join(", ")}.', pos);
 				continue;
 			}
 

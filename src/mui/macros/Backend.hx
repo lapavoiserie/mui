@@ -108,6 +108,19 @@ typedef Vocabulary = {
 	var types:Void->Array<String>;
 
 	/**
+		The words an attribute may be, when the control declares it as an
+		`enum abstract` over `String` -- `nui.Scale`, `nui.ButtonStyle` -- or
+		null when any string will do.
+
+		A literal that is none of them is refused while compiling, naming the
+		set. The declaration already said the set was closed ; a markup that
+		let `<Button style="plan"/>` through to a runtime fallback would be
+		answering a question it had the answer to. Optional : a backend that
+		does not say has every attribute read as before.
+	**/
+	@:optional var valuesOf:String->String->Null<Array<String>>;
+
+	/**
 		For an EXTENSION only: the type path whose `node(props)` builds this
 		tag, or null to have the markup build a `nui.Node` itself.
 
@@ -367,6 +380,12 @@ class Backend {
 	public static function kindOf(type:String, key:String):Null<String> {
 		var found = owner(type);
 		return found == null ? null : found.kindOf(type, key);
+	}
+
+	/** The words an attribute may be, or null when any string will do. See `Vocabulary.valuesOf`. **/
+	public static function valuesOf(type:String, key:String):Null<Array<String>> {
+		var found = owner(type);
+		return found == null || found.valuesOf == null ? null : found.valuesOf(type, key);
 	}
 
 	/** Whether the vocabulary answering for `type` speaks of cells at all. **/

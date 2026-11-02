@@ -62,6 +62,9 @@ refused() {
 refused WrongType   'pas un "Button"'
 refused MissingProp 'doit porter "text"'
 refused Mixed       'pas les deux'
+# Not a picker, but the same door : a word from a closed set the control
+# declared (`nui.ButtonStyle`), judged while compiling like the tag itself.
+refused WrongWord   'ne prend pas "plan"'
 
 echo ""
 [ "$fails" -eq 0 ] && echo "all good" || echo "$fails failed"

@@ -37,6 +37,15 @@ accepted set in the message, before the program runs.
   Attributs acceptés : label, onClick.
 ```
 
+A word from a closed set is judged the same way: when a control declares an
+attribute as an `enum abstract` over `String` (a `Text`'s `scale`, a `Button`'s
+`style`), a literal that is none of its words is refused, naming them.
+
+```
+"Button" : "style" ne prend pas "plan".
+  Valeurs acceptées : primary, secondary, plain, danger, check.
+```
+
 There is no `?Button` drawn on a screen for something you typed. See
 [written, assembled, received](#written-assembled-received) for where that rule
 stops applying, and why.
