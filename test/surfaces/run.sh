@@ -112,6 +112,24 @@ EXTRA="-D mui_cafos"
 check CompanionOptIn      pass
 EXTRA=""
 
+# Roles a library adds. The registrations are what a library's
+# extraParams.hxml would carry; written out here so the fixture says which.
+REG='--macro mui.macros.ExtensionRoles.register("Tray",["cui"],"test-tray") --macro mui.macros.ExtensionRoles.register("Island",["sui"],"test-island")'
+EXTRA="$REG"
+check ExtensionCollected  pass
+out=$(compile ExtensionCollected --interp $REG)
+if [ "$out" = "body,status,live | tray status | island live" ]; then
+	echo "  ok   ExtensionCollected runs: library roles arrive as Extension(name)"
+else
+	failures=$((failures + 1))
+	echo "  FAIL ExtensionCollected: expected \"body,status,live | tray status | island live\""
+	echo "$out" | sed 's/^/         /'
+fi
+check ExtensionUnhosted   reject "Island is a role added by test-island, which hosts it on sui, not cui"
+check ExtensionWritten    reject "Extension is how a library's role travels"
+EXTRA=""
+check ExtensionUnhosted   reject "not a mui.surface.SurfaceRole"
+
 # What the typer refuses through the generated code: the thunk's return type.
 check WrongReturn         reject "Command"
 

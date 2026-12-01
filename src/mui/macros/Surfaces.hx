@@ -34,7 +34,7 @@ import haxe.macro.Expr;
 	declaration form until the detached subsystem), arguments on a declaration,
 	and a duplicate role/id pair, including against superclasses.
 **/
-typedef Parsed = {role:String, id:String, optional:Bool};
+typedef Parsed = {role:String, id:String, optional:Bool, extension:Bool};
 
 class Surfaces {
 	public static function build():Array<Field> {
@@ -83,7 +83,7 @@ class Surfaces {
 			}
 			seen.set(key, 'method "${f.name}"');
 
-			decls.push(declFor(parsed.role, parsed.id, f));
+			decls.push(declFor(parsed.role, parsed.id, f, parsed.extension));
 		}
 
 		if (decls.length == 0) return fields;
@@ -120,10 +120,21 @@ class Surfaces {
 			return null;
 		}
 
+		var extension = false;
 		var role = switch (m.params[0].expr) {
+			case EConst(CIdent("Extension")):
+				Context.error("Extension is how a library's role travels, not a role to write: "
+					+ "use the name the library registered, e.g. @:surface(MenuBar).", m.params[0].pos);
+				return null;
 			case EConst(CIdent(name)) if (roles.contains(name)): name;
+			case EConst(CIdent(name)) if (ExtensionRoles.get(name) != null):
+				extension = true;
+				name;
 			case EConst(CIdent(name)):
-				Context.error('"$name" is not a mui.surface.SurfaceRole. Roles: ${sayRoles(roles)}.', m.params[0].pos);
+				Context.error('"$name" is not a mui.surface.SurfaceRole. Roles: ${sayRoles(roles)}.'
+					+ (ExtensionRoles.names().length == 0
+						? " A library can add roles (mui.macros.ExtensionRoles); none is registered in this build."
+						: ""), m.params[0].pos);
 				return null;
 			case _:
 				Context.error('@:surface\'s first argument is a role name: @:surface(${sayRoles(roles)}).', m.params[0].pos);
@@ -157,7 +168,7 @@ class Surfaces {
 					return null;
 			}
 		}
-		return {role: role, id: id, optional: optional};
+		return {role: role, id: id, optional: optional, extension: extension};
 	}
 
 	/**
@@ -182,8 +193,23 @@ class Surfaces {
 	static function checkHosted(parsed:Parsed, methodName:String, pos:Position):Void {
 		if (parsed.optional) return;
 
-		var hosted = hostedRoles();
 		var backend = Context.defined("mui_backend") ? Context.definedValue("mui_backend") : "this backend";
+
+		// A library's role is hosted where the library says it is: the
+		// backend's own @:hostedRoles cannot know about it, and the library
+		// is the one shipping the host.
+		if (parsed.extension) {
+			var ext = ExtensionRoles.get(parsed.role);
+			if (ext.hostedBy.contains(backend)) return;
+			Context.error('${parsed.role} is a role added by ${ext.by}, which hosts it on '
+				+ (ext.hostedBy.length == 0 ? "no backend yet" : ext.hostedBy.join(", "))
+				+ ', not $backend: surface "${parsed.id}" would fly nowhere here. '
+				+ 'Accept that with @:surface(${parsed.role}, optional), or build for a backend that hosts it.',
+				pos);
+			return;
+		}
+
+		var hosted = hostedRoles();
 		if (hosted == null) {
 			Context.warning('$backend states no @:hostedRoles on its mui.App, so surface '
 				+ 'declarations cannot be checked against it.', pos);
@@ -276,7 +302,7 @@ class Surfaces {
 	}
 
 	/** `Tree(role, id, thunk)` for tree roles, `CommandSet(id, thunk)` for Commands. **/
-	static function declFor(role:String, id:String, f:Field):Expr {
+	static function declFor(role:String, id:String, f:Field, extension:Bool):Expr {
 		// The call carries the method's position: a wrong return type is then
 		// reported at the method, by the typer, in the typer's own words.
 		var call:Expr = {
@@ -285,7 +311,9 @@ class Surfaces {
 		};
 		var thunk = macro function() return $e{call};
 
-		return if (role == "Commands") {
+		return if (extension) {
+			macro mui.surface.SurfaceDecl.Tree(mui.surface.SurfaceRole.Extension($v{role}), $v{id}, $e{thunk});
+		} else if (role == "Commands") {
 			macro mui.surface.SurfaceDecl.CommandSet($v{id}, $e{thunk});
 		} else {
 			var roleExpr:Expr = {expr: EField(macro mui.surface.SurfaceRole, role), pos: f.pos};
@@ -333,7 +361,8 @@ class Surfaces {
 	}
 
 	static function sayRoles(roles:Array<String>):String
-		return roles.filter(r -> r != "Primary" && r != "Notification").join(" | ");
+		return roles.filter(r -> r != "Primary" && r != "Notification" && r != "Extension")
+			.concat(ExtensionRoles.names()).join(" | ");
 }
 #else
 class Surfaces {}

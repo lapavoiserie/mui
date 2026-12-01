@@ -68,6 +68,29 @@ application offers several widgets. Renaming a method is a compatibility event
 | `Notification` | A system notification. *No declaration form yet.* | — |
 | `Auxiliary` | Another top-level window. | desktop platforms |
 | `Companion` | A companion device. *No backend maps it yet.* | — |
+| *a library's* | A role a library registers and hosts. | a macOS menu bar extra |
+
+### Roles a library adds
+
+The table above is closed on purpose: it is what every backend is measured
+against. A narrower surface (a menu bar extra, a Live Activity, a tray icon)
+belongs in a library that knows how to host it. The library registers the
+role from its `extraParams.hxml`, so any build that says `-lib` gets it:
+
+```
+--macro mui.macros.ExtensionRoles.register("MenuBar", ["sui"], "pavois-extras")
+```
+
+Applications then write `@:surface(MenuBar)` like any built-in role, and the
+checks are the same. An unknown name is refused, the list of roles in the error
+names the registered ones, and a backend the library does not host the role on
+is a compile error unless the declaration says `optional`. The declaration
+reaches backends as `Tree(Extension("MenuBar"), id, content)`. Mounting it is
+the business of the library and of that backend's extension point (on `sui`,
+`sui.macros.ExtensionScenes`).
+
+An extension role is always a living view tree. A different content kind needs
+a constructor in `SurfaceDecl`, and that is a framework change on purpose.
 
 ## What is checked, and where
 

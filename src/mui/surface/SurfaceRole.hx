@@ -54,4 +54,19 @@ enum SurfaceRole {
 		`-D mui_carry`; even then it goes nowhere until somebody pairs it.
 	**/
 	Companion;
+
+	/**
+		A role a library adds, under the name it registered.
+
+		The roles above are what every application can count on; some surfaces
+		are narrower than that — a menu bar extra, a Live Activity, a tray icon —
+		and belong in a library that hosts them, not in the framework's own
+		list. Such a library registers the role at build time
+		(`mui.macros.ExtensionRoles.register`), saying which backends it hosts
+		it on, and applications then write `@:surface(MenuBar)` like any other.
+
+		Never written by hand: `@:surface(Extension)` is refused, and the
+		declaration carries the registered name.
+	**/
+	Extension(name:String);
 }
